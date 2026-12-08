@@ -1,0 +1,2287 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Color-by-Number Blueprint Studio</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+    }
+
+    /* Custom Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #1e293b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #6366f1;
+      border: 2px solid #e0e7ff;
+      margin-top: -6px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      background: #818cf8;
+      transform: scale(1.1);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #1e293b;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #6366f1;
+      border: 2px solid #e0e7ff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Split Compare Handle */
+    .compare-container {
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+    .compare-overlay {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    .compare-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #6366f1;
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.8);
+      cursor: ew-resize;
+      z-index: 20;
+    }
+    .compare-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 38px;
+      height: 38px;
+      border-radius: 9999px;
+      background: #4f46e5;
+      border: 2px solid #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Print Stylesheet: Print ONLY the clean numbered blueprint */
+    @media print {
+      @page {
+        margin: 0.35in;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #printArea {
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 100% !important;
+        height: 100vh !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #printImage {
+        max-width: 100% !important;
+        max-height: 100% !important;
+        object-fit: contain !important;
+        display: block !important;
+      }
+      body:not(.pro-unlocked) #printImage {
+        display: none !important;
+      }
+      body:not(.pro-unlocked) #printBlockedNotice {
+        display: flex !important;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 2rem;
+        border: 2px dashed #94a3b8;
+        border-radius: 1rem;
+        color: #0f172a;
+        max-width: 480px;
+      }
+      body.pro-unlocked #printBlockedNotice {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Hidden Print-Only Container -->
+  <div id="printArea" class="hidden">
+    <img id="printImage" alt="Printable Color-by-Number Blueprint" />
+    <div id="printBlockedNotice" class="hidden">
+      <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 8px;">Pro Pass Required to Print</h2>
+      <p style="font-size: 14px; color: #475569; line-height: 1.5;">
+        Unlock the Lifetime Pro Pass in Blueprint Studio to print clean, watermark-free 8&times;10 blueprints and Color Keys.
+      </p>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container (Replaces alert) -->
+  <div id="toastContainer" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Main Studio Wrapper -->
+  <div class="no-print max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-800/80 mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Blueprint Studio</h1>
+          <p class="text-xs sm:text-sm text-slate-400">Colored Pencil &amp; Paint-by-Number Blueprint Generator</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <!-- Free / Pro Status Badge -->
+        <button id="proHeaderBadge" type="button" class="flex items-center gap-2 text-xs font-semibold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-xl px-3.5 py-2 transition-colors">
+          <svg id="proHeaderIcon" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span id="proHeaderText">Free Preview &bull; Unlock Pro</span>
+        </button>
+        <button id="proLockTestBtn" type="button" class="hidden text-[11px] font-medium text-slate-400 hover:text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 transition-colors" title="Re-lock to test Free mode">
+          Lock (Test)
+        </button>
+      </div>
+    </header>
+
+    <!-- Two-Column Studio Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN: Controls Sidebar -->
+      <aside class="lg:col-span-4 space-y-5">
+
+        <!-- Card 1: Image Upload, Camera & Primary Generate Button -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 mb-3 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-xs font-bold">1</span>
+            Source Image
+          </h2>
+
+          <!-- Drag & Drop Zone -->
+          <div id="dropZone" class="relative group border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-4 sm:p-5 text-center transition-all cursor-pointer bg-slate-950/60">
+            <input type="file" id="imageInput" accept="image/*" class="hidden" />
+            <input type="file" id="nativeCameraInput" accept="image/*" capture="environment" class="hidden" />
+            <div id="uploadPrompt" class="flex flex-col items-center gap-2">
+              <div class="w-11 h-11 rounded-full bg-slate-800 group-hover:bg-indigo-500/20 flex items-center justify-center text-slate-400 group-hover:text-indigo-400 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-slate-200">Drag &amp; drop a photo here</p>
+              <p class="text-xs text-slate-500">JPG, PNG, WebP, or snap with your camera</p>
+            </div>
+            <div id="uploadPreviewWrap" class="hidden flex items-center gap-3 text-left">
+              <img id="uploadThumb" alt="Uploaded thumbnail" class="w-14 h-14 object-cover rounded-lg border border-slate-700 shrink-0" />
+              <div class="min-w-0 flex-1">
+                <p id="uploadFileName" class="text-sm font-medium text-white truncate">image.jpg</p>
+                <p id="uploadFileDims" class="text-xs text-slate-400">Ready to generate</p>
+                <p class="text-xs text-indigo-400 mt-0.5">Use buttons below to change</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Side-by-Side Upload & Camera Action Buttons -->
+          <div class="grid grid-cols-2 gap-2.5 mt-3">
+            <button id="uploadPhotoBtn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-100 text-xs sm:text-sm font-semibold border border-slate-700 transition-all flex items-center justify-center gap-2">
+              <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span>Upload Photo</span>
+            </button>
+            <button id="takePhotoBtn" type="button" class="py-2.5 px-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 active:scale-[0.98] text-indigo-200 text-xs sm:text-sm font-semibold border border-indigo-500/40 transition-all flex items-center justify-center gap-2">
+              <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span>Take Photo</span>
+            </button>
+          </div>
+
+          <!-- Primary Generate Blueprint Button (Always Visible Immediately) -->
+          <button id="generateBtn" type="button" class="mt-3.5 w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm sm:text-base font-bold shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2">
+            <svg id="generateBtnIcon" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <span id="generateBtnText">Generate Blueprint</span>
+          </button>
+          <p class="text-[11px] text-slate-400 text-center mt-2">Auto-generates on upload or capture. Tap above anytime after changing settings.</p>
+        </section>
+
+        <!-- Card 2: Palette & Blueprint Settings -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-xs font-bold">2</span>
+            Palette &amp; Settings
+          </h2>
+
+          <!-- Palette Selector -->
+          <div>
+            <label for="paletteSelect" class="block text-xs font-semibold text-slate-300 mb-1.5">Color Palette</label>
+            <select id="paletteSelect" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-sm text-white px-3.5 py-2.5 outline-none transition-all">
+              <option value="kalour180">Kalour 180 Colored Pencils (Barrel Codes)</option>
+              <option value="classic64">Classic 64-Color Blueprint</option>
+              <option value="classic50">Classic 50-Color Blueprint</option>
+              <option value="classic32">Classic 32-Color Blueprint</option>
+              <option value="greyscale12">Greyscale Colored Pencils (12 Shades)</option>
+              <option value="graphite12">Graphite Sketching (4H–8B, 12 Grades)</option>
+              <option value="sepia10">Sepia &amp; Vintage (10 Shades)</option>
+            </select>
+            <p id="paletteHint" class="text-[11px] text-slate-400 mt-1.5"></p>
+          </div>
+
+          <!-- Aspect Ratio Selector -->
+          <div>
+            <label for="aspectSelect" class="block text-xs font-semibold text-slate-300 mb-1.5">Print Aspect Ratio</label>
+            <select id="aspectSelect" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-sm text-white px-3.5 py-2.5 outline-none transition-all">
+              <option value="8x10" selected>8&times;10 Portrait (Frameable Standard)</option>
+              <option value="10x8">10&times;8 Landscape</option>
+              <option value="original">Original Photo Ratio</option>
+            </select>
+          </div>
+
+          <!-- Auto Image-Tuning Toggle -->
+          <label class="flex items-center justify-between gap-3 bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5 cursor-pointer">
+            <div>
+              <span class="block text-xs font-semibold text-slate-200">Auto Image-Tuning</span>
+              <span class="block text-[11px] text-slate-400">Balances contrast &amp; vibrancy before matching</span>
+            </div>
+            <input type="checkbox" id="autoTuneToggle" checked class="w-4 h-4 rounded accent-indigo-500 cursor-pointer" />
+          </label>
+
+          <!-- Max Colors Slider -->
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="maxColorsSlider" class="font-semibold text-slate-300">Max Colors Used</label>
+              <span id="maxColorsVal" class="font-bold text-indigo-400">28 colors</span>
+            </div>
+            <input type="range" id="maxColorsSlider" min="6" max="65" value="28" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+              <span>Simple (6)</span>
+              <span>Detailed (65 / All)</span>
+            </div>
+          </div>
+
+          <!-- Region Size / Smoothing Slider -->
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="smoothingSlider" class="font-semibold text-slate-300">Region Simplification / Detail</label>
+              <span id="smoothingVal" class="font-bold text-indigo-400">Balanced (3)</span>
+            </div>
+            <input type="range" id="smoothingSlider" min="1" max="5" value="3" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+              <span>Fine Detail</span>
+              <span>Larger Regions</span>
+            </div>
+          </div>
+
+          <!-- Outline Darkness & Number Size (Instant Live Preview) -->
+          <div class="grid grid-cols-2 gap-3 pt-1 border-t border-slate-800/80">
+            <div>
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <label for="lineOpacitySlider" class="font-semibold text-slate-300">Outline</label>
+                <span id="lineOpacityVal" class="font-bold text-indigo-400">35%</span>
+              </div>
+              <input type="range" id="lineOpacitySlider" min="15" max="85" value="35" class="w-full" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <label for="fontSizeSlider" class="font-semibold text-slate-300">Numbers</label>
+                <span id="fontSizeVal" class="font-bold text-indigo-400">12px</span>
+              </div>
+              <input type="range" id="fontSizeSlider" min="8" max="20" value="12" class="w-full" />
+            </div>
+          </div>
+
+          <!-- Secondary Re-Generate Button at Bottom of Settings -->
+          <button id="regenerateBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-indigo-600 text-slate-100 text-xs sm:text-sm font-semibold border border-slate-700 hover:border-indigo-500 transition-all flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Apply Settings &amp; Regenerate</span>
+          </button>
+        </section>
+
+        <!-- Card 3: Export & Print -->
+        <section id="exportCard" class="opacity-50 pointer-events-none bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-2.5 transition-opacity">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 mb-3 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold">3</span>
+            Export &amp; Print
+          </h2>
+          <button id="dlBlueprintBtn" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2">
+            <svg class="pro-lock-icon w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <svg class="pro-unlocked-icon hidden w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Download Blueprint PNG</span>
+            <span class="pro-pill text-[10px] font-bold uppercase tracking-wider bg-slate-950/35 text-amber-200 border border-amber-300/40 rounded px-1.5 py-0.5">PRO</span>
+          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="dlPreviewBtn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all flex items-center justify-center gap-1.5">
+              <span>Color Preview</span>
+              <span class="text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 rounded px-1 py-0.5">FREE</span>
+            </button>
+            <button id="dlLegendBtn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all flex items-center justify-center gap-1.5">
+              <svg class="pro-lock-icon w-3.5 h-3.5 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>Color Key PNG</span>
+              <span class="pro-pill text-[9px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30 rounded px-1 py-0.5">PRO</span>
+            </button>
+          </div>
+          <button id="printBtn" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-indigo-300 text-xs sm:text-sm font-semibold border border-indigo-500/30 transition-all flex items-center justify-center gap-2">
+            <svg class="pro-lock-icon w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <svg class="pro-unlocked-icon hidden w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>Print Blueprint</span>
+            <span class="pro-pill text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30 rounded px-1.5 py-0.5">PRO</span>
+          </button>
+        </section>
+
+      </aside>
+
+      <!-- RIGHT COLUMN: Interactive Preview, Color Legend & Supplies -->
+      <main class="lg:col-span-8 space-y-6">
+
+        <!-- Preview Workspace Card -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <!-- Tabs & Stats Bar -->
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <div class="inline-flex bg-slate-950 p-1 rounded-xl border border-slate-800 self-start">
+              <button data-tab="blueprint" type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition-all">
+                Numbered Blueprint
+              </button>
+              <button data-tab="preview" type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all">
+                Color Preview
+              </button>
+              <button data-tab="compare" type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all">
+                Split / Compare
+              </button>
+            </div>
+            <div id="statsBadge" class="hidden text-xs text-slate-400 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5">
+              <span id="statColors" class="text-indigo-400 font-semibold">0</span> colors &bull;
+              <span id="statRegions" class="text-emerald-400 font-semibold">0</span> regions
+            </div>
+          </div>
+
+          <!-- Canvas Viewport -->
+          <div class="relative bg-slate-950 border border-slate-800 rounded-xl min-h-[360px] sm:min-h-[520px] flex items-center justify-center overflow-hidden p-3">
+
+            <!-- Empty State -->
+            <div id="emptyState" class="text-center max-w-sm px-4 py-10">
+              <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <h3 class="text-base font-semibold text-slate-200 mb-1">No Blueprint Generated Yet</h3>
+              <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                Upload a photo or snap one with your camera—your blueprint will generate automatically, or tap <strong class="text-indigo-400">Generate Blueprint</strong> anytime.
+              </p>
+            </div>
+
+            <!-- Processing Overlay -->
+            <div id="loadingOverlay" class="hidden absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 text-center">
+              <div class="w-11 h-11 rounded-full border-4 border-slate-800 border-t-indigo-500 animate-spin"></div>
+              <p id="loadingText" class="text-sm font-semibold text-white">Generating blueprint...</p>
+              <p class="text-xs text-slate-400">Optimizing regions &amp; placing pencil numbers</p>
+            </div>
+
+            <!-- Tab 1: Blueprint Canvas -->
+            <canvas id="blueprintCanvas" class="hidden max-w-full max-h-[72vh] w-auto h-auto rounded-lg shadow-2xl bg-white"></canvas>
+
+            <!-- Tab 2: Color Preview Canvas -->
+            <canvas id="previewCanvas" class="hidden max-w-full max-h-[72vh] w-auto h-auto rounded-lg shadow-2xl bg-white"></canvas>
+
+            <!-- Tab 3: Split Compare Container -->
+            <div id="compareWrap" class="hidden compare-container rounded-lg shadow-2xl bg-white max-w-full max-h-[72vh]">
+              <canvas id="compareBaseCanvas" class="block max-w-full max-h-[72vh] w-auto h-auto"></canvas>
+              <div id="compareOverlay" class="compare-overlay" style="width: 50%;">
+                <canvas id="compareTopCanvas" class="block h-full max-w-none"></canvas>
+              </div>
+              <div id="compareDivider" class="compare-divider" style="left: 50%;">
+                <div class="compare-knob">
+                  <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3" />
+                  </svg>
+                </div>
+              </div>
+              <span class="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-md bg-slate-950/80 text-white text-[11px] font-semibold pointer-events-none">Color Preview</span>
+              <span class="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-md bg-slate-950/80 text-white text-[11px] font-semibold pointer-events-none">Blueprint</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Color Legend / Key Panel -->
+        <section id="legendSection" class="hidden bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-200">Color Key / Pencil Legend</h2>
+              <p class="text-xs text-slate-400">Only colors used in this blueprint are listed below.</p>
+            </div>
+            <span id="legendCountBadge" class="text-xs font-semibold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 rounded-lg px-2.5 py-1 self-start sm:self-auto"></span>
+          </div>
+          <div id="legendGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5"></div>
+        </section>
+
+        <!-- Recommended Supplies (Amazon Affiliate Section - Automatically Hidden in Print) -->
+        <section id="suppliesSection" class="no-print bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+                <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                </svg>
+                Supplies for This Blueprint
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">Matched to your active palette, plus printer-friendly cardstock for colored pencil layering.</p>
+            </div>
+            <button id="toggleAllPencilsBtn" type="button" class="text-xs font-medium text-indigo-400 hover:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/25 rounded-lg px-3 py-1.5 transition-colors self-start sm:self-auto">
+              Show All Pencil Sets
+            </button>
+          </div>
+
+          <!-- Pencil Sets Sub-section -->
+          <div class="mb-5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Recommended Pencil Sets</h3>
+            <div id="pencilSuppliesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- Cardstock Sub-section -->
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Recommended Cardstock for Printing</h3>
+            <div id="cardstockSuppliesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- FTC / Amazon Affiliate Disclosure -->
+          <p class="mt-4 pt-3 border-t border-slate-800/80 text-[11px] text-slate-500 text-center sm:text-left">
+            As an Amazon Associate, I earn from qualifying purchases.
+          </p>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Full-Screen Mobile-Friendly Live Camera Modal -->
+  <div id="cameraModal" class="no-print hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col">
+    <!-- Modal Header -->
+    <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950/90 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+        <h3 class="text-sm sm:text-base font-semibold text-white">Camera Capture</h3>
+        <span id="cameraAspectBadge" class="text-[11px] font-medium text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 rounded-md px-2 py-0.5">8&times;10 Portrait</span>
+      </div>
+      <button id="closeCameraBtn" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors" aria-label="Close camera">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Live Video / Review Viewport -->
+    <div class="relative flex-1 bg-black flex items-center justify-center overflow-hidden">
+      <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+      <canvas id="cameraCaptureCanvas" class="hidden max-w-full max-h-full w-auto h-auto object-contain"></canvas>
+
+      <!-- Aspect-Ratio Framing Guide Overlay -->
+      <div id="cameraGuideOverlay" class="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+        <div id="cameraGuideBox" class="relative border-2 border-white/75 rounded-lg shadow-[0_0_0_9999px_rgba(2,6,23,0.45)] transition-all duration-200" style="aspect-ratio: 8 / 10; height: 78%; max-width: 90%;">
+          <div class="absolute -top-0.5 -left-0.5 w-5 h-5 border-t-4 border-l-4 border-indigo-400 rounded-tl-md"></div>
+          <div class="absolute -top-0.5 -right-0.5 w-5 h-5 border-t-4 border-r-4 border-indigo-400 rounded-tr-md"></div>
+          <div class="absolute -bottom-0.5 -left-0.5 w-5 h-5 border-b-4 border-l-4 border-indigo-400 rounded-bl-md"></div>
+          <div class="absolute -bottom-0.5 -right-0.5 w-5 h-5 border-b-4 border-r-4 border-indigo-400 rounded-br-md"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls Bar -->
+    <div class="px-4 py-5 bg-slate-950 border-t border-slate-800 shrink-0">
+      <!-- Live Shooting Controls -->
+      <div id="cameraLiveControls" class="max-w-md mx-auto flex items-center justify-between gap-4">
+        <button id="flipCameraBtn" type="button" class="flex flex-col items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 text-xs font-medium transition-colors min-w-[84px]">
+          <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Flip</span>
+        </button>
+
+        <!-- Large Tactile Shutter Button -->
+        <button id="shutterBtn" type="button" aria-label="Take photo" class="w-16 h-16 rounded-full bg-white p-1.5 shadow-lg shadow-white/20 active:scale-90 transition-transform flex items-center justify-center">
+          <span class="w-full h-full rounded-full border-2 border-slate-900 bg-white block"></span>
+        </button>
+
+        <button id="useNativeCameraBtn" type="button" class="flex flex-col items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-[11px] font-medium transition-colors min-w-[84px]">
+          <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+          <span>Native Cam</span>
+        </button>
+      </div>
+
+      <!-- Review Captured Photo Controls -->
+      <div id="cameraReviewControls" class="hidden max-w-md mx-auto grid grid-cols-2 gap-3">
+        <button id="retakePhotoBtn" type="button" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-semibold border border-slate-700 transition-colors">
+          Retake
+        </button>
+        <button id="usePhotoBtn" type="button" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-lg shadow-emerald-600/25 transition-colors">
+          Use Photo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pro Unlock Modal -->
+  <div id="proModal" class="no-print hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="relative w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-2xl p-5 sm:p-6 shadow-2xl">
+      <button id="closeProModalBtn" type="button" aria-label="Close Pro modal" class="absolute top-4 right-4 p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <div class="flex items-center gap-2.5 mb-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/20 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white leading-tight">Unlock Lifetime Pro Pass</h3>
+          <p class="text-xs text-amber-300 font-medium">No subscription &mdash; pay once, keep forever</p>
+        </div>
+      </div>
+
+      <ul class="space-y-2 text-xs sm:text-sm text-slate-300 bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 mb-4">
+        <li class="flex items-start gap-2">
+          <span class="text-emerald-400 font-bold mt-0.5">&#10003;</span>
+          <span><strong class="text-white">Watermark-Free HD Blueprints:</strong> Crisp 8&times;10 &amp; 10&times;8 PNG downloads ready for framing.</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="text-emerald-400 font-bold mt-0.5">&#10003;</span>
+          <span><strong class="text-white">Printable Color Key Legends:</strong> Exact Kalour 3-digit barrel codes &amp; color names.</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="text-emerald-400 font-bold mt-0.5">&#10003;</span>
+          <span><strong class="text-white">Direct Print Ready:</strong> Send clean blueprints straight to your home printer on cardstock.</span>
+        </li>
+      </ul>
+
+      <a id="proCheckoutLink" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-bold shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2 mb-4">
+        <span id="proCheckoutBtnText">Get Lifetime Pro Pass ($12)</span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+
+      <div class="border-t border-slate-800 pt-4">
+        <label for="proCodeInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Already have an unlock code?</label>
+        <div class="flex gap-2">
+          <input id="proCodeInput" type="text" placeholder="Enter unlock code" autocomplete="off" class="flex-1 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-sm text-white uppercase tracking-wider px-3.5 py-2.5 outline-none" />
+          <button id="proUnlockSubmitBtn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition-colors shrink-0">
+            Unlock
+          </button>
+        </div>
+        <p id="proCodeError" class="hidden text-xs text-rose-400 mt-2">Invalid unlock code. Please check your confirmation email and try again.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    /*************************************************************************
+     * 0. PRO UNLOCK & AMAZON AFFILIATE CONFIGURATION
+     *************************************************************************/
+    const PRO_CONFIG = {
+      priceDisplay: '$12',
+      // Replace with your Gumroad, Shopify, or Lemon Squeezy checkout link
+      checkoutUrl: 'https://your-checkout-link.com/pro-pass',
+      // Case-insensitive unlock codes
+      validCodes: ['PRO2026', 'KALOURVIP', 'BLUEPRINTPRO'],
+      watermarkText: 'PREVIEW • UNLOCK PRO TO DOWNLOAD',
+      storageKey: 'cbn_blueprint_pro_unlocked'
+    };
+
+    const AMAZON_TAG = 'jaxconne-20';
+
+    const SUPPLIES = {
+      pencils: [
+        {
+          id: 'kalour180_red',
+          name: 'Kalour 180 Colored Pencils (3.8mm Red Tin)',
+          note: 'Thick 3.8mm soft-core leads for rich pigment, smooth blending, and exact 3-digit blueprint code matching.',
+          url: `https://www.amazon.com/dp/B08N4H31G7?tag=${AMAZON_TAG}`,
+          palettes: ['kalour180', 'classic64', 'classic50', 'classic32']
+        },
+        {
+          id: 'kalour180_black',
+          name: 'Kalour 180 Colored Pencils (3.3mm Black Tin)',
+          note: 'Same 180 color codes as the 3.8mm set with a slightly firmer 3.3mm point for crisp edges and fine detail.',
+          url: `https://www.amazon.com/s?k=KALOUR+180+Colored+Pencils+3.3mm+Tin&tag=${AMAZON_TAG}`,
+          palettes: ['kalour180', 'classic64', 'classic50', 'classic32']
+        },
+        {
+          id: 'kalour72_graphite',
+          name: 'Kalour 72-Pack Graphite & Sketching Kit (6H–14B)',
+          note: 'Full range of hard-to-soft graphite and charcoal grades for smooth tonal transitions on sketching blueprints.',
+          url: `https://www.amazon.com/s?k=KALOUR+72+Pack+Sketch+Drawing+Pencils+Kit&tag=${AMAZON_TAG}`,
+          palettes: ['graphite12', 'greyscale12']
+        },
+        {
+          id: 'greyscale12_set',
+          name: 'Greyscale Colored Pencils (12-Shade Set)',
+          note: 'Dedicated warm and cool grey shades for high-contrast black-and-white shading without muddy graphite sheen.',
+          url: `https://www.amazon.com/s?k=greyscale+colored+pencils+set+12&tag=${AMAZON_TAG}`,
+          palettes: ['greyscale12']
+        },
+        {
+          id: 'sepia_earth_set',
+          name: 'Sepia & Earth Tone Colored Pencils',
+          note: 'Warm creams, ochres, siennas, and deep umbers tailored for vintage portrait and sepia blueprints.',
+          url: `https://www.amazon.com/s?k=sepia+earth+tone+colored+pencils+set&tag=${AMAZON_TAG}`,
+          palettes: ['sepia10']
+        }
+      ],
+      cardstock: [
+        {
+          id: 'neenah_vellum',
+          name: 'Neenah Exact Vellum Bristol Cardstock (67 lb)',
+          note: '147 gsm, 8.5"×11" White — lightly toothy vellum finish that grips colored pencil layers and feeds smoothly through inkjet/laser printers.',
+          url: `https://www.amazon.com/dp/B006P1ER8O?tag=${AMAZON_TAG}`
+        },
+        {
+          id: 'accent_opaque_100',
+          name: 'Accent Opaque 100 lb Cover Cardstock (271 gsm)',
+          note: '8.5"×11" Bright White — extra-thick heavyweight cover stock ideal for sturdy, frameable finished art prints.',
+          url: `https://www.amazon.com/dp/B06XMXQTRX?tag=${AMAZON_TAG}`
+        }
+      ]
+    };
+
+    /*************************************************************************
+     * 1. COLOR PALETTES (Kalour 180, Classic 64/50/32, Greyscale, Graphite, Sepia)
+     *************************************************************************/
+    function buildKalour180Palette() {
+      const raw = [
+        // Whites, Creams & Pale Neutrals
+        ["002", "White", "#FFFFFF"], ["003", "Warm White", "#FDFBF2"], ["004", "Ivory", "#FBF5DF"],
+        ["005", "Cream", "#F7EBC8"], ["006", "Vanilla", "#F4E2B0"], ["007", "Champagne", "#EDD4A2"],
+        ["008", "Sand", "#E2C38E"], ["009", "Light Buff", "#D7B27C"],
+
+        // Yellows & Golds
+        ["010", "Lemon Yellow", "#FFF44F"], ["011", "Canary Yellow", "#FFEE32"], ["012", "Primrose Yellow", "#FCEB6A"],
+        ["013", "Light Yellow", "#FFF68F"], ["014", "Buttercup", "#FDE047"], ["015", "Cadmium Yellow", "#FFD500"],
+        ["016", "Sunburst Yellow", "#FFC700"], ["017", "Chrome Yellow", "#FFB703"], ["018", "Golden Yellow", "#FFA800"],
+        ["019", "Marigold", "#F59E0B"], ["020", "Amber Yellow", "#E58E00"], ["021", "Honey Gold", "#D99B26"],
+        ["022", "Yellow Ochre", "#C68B2C"], ["023", "Mustard", "#B5891E"], ["024", "Deep Gold", "#A67617"],
+
+        // Oranges & Corals
+        ["025", "Peach", "#FFCBA4"], ["026", "Apricot", "#FBB183"], ["027", "Light Orange", "#FFA056"],
+        ["028", "Tangerine", "#FF851B"], ["029", "Cadmium Orange", "#FF6B00"], ["030", "Vibrant Orange", "#F95700"],
+        ["031", "Pumpkin", "#E85D04"], ["032", "Persimmon", "#DC4C04"], ["033", "Burnt Orange", "#C84B11"],
+        ["034", "Vermilion", "#E63B19"], ["035", "Scarlet Orange", "#F0442C"], ["036", "Coral", "#FF6F61"],
+        ["037", "Salmon", "#FA8072"], ["038", "Light Coral", "#F79489"], ["039", "Terracotta", "#C95B3E"],
+
+        // Reds & Crimsons
+        ["040", "Poppy Red", "#E62E2D"], ["041", "Cadmium Red", "#D91E18"], ["042", "True Red", "#C8102E"],
+        ["043", "Crimson Red", "#B80F28"], ["044", "Carmine", "#A50B2E"], ["045", "Cherry Red", "#9E1B32"],
+        ["046", "Ruby Red", "#8E162B"], ["047", "Garnet", "#7A1226"], ["048", "Brick Red", "#9E352B"],
+        ["049", "Tuscan Red", "#7C2D28"], ["160", "Burgundy", "#6B1228"], ["161", "Deep Wine", "#540D20"],
+
+        // Pinks, Roses & Magentas
+        ["050", "Blush Pink", "#FADADD"], ["051", "Baby Pink", "#F8BBD0"], ["052", "Cotton Candy", "#F49AC2"],
+        ["053", "Rose Pink", "#EE7AA7"], ["054", "Carnation Pink", "#E75A8F"], ["055", "Hot Pink", "#E03A7A"],
+        ["056", "Fuchsia", "#D81B60"], ["057", "Magenta", "#C2185B"], ["058", "Deep Magenta", "#9C134B"],
+        ["162", "Dusty Rose", "#C08081"], ["163", "Antique Rose", "#A86464"], ["164", "Mauve", "#B27A94"],
+        ["165", "Raspberry", "#B01E52"], ["166", "Mulberry", "#881E4B"], ["167", "Orchid Pink", "#DA70D6"],
+
+        // Purples & Violets
+        ["060", "Lilac", "#D8B4E2"], ["061", "Lavender", "#C39BD3"], ["062", "Wisteria", "#A97EC2"],
+        ["063", "Amethyst", "#915CB0"], ["064", "Violet", "#7B3FA0"], ["065", "Royal Purple", "#662D91"],
+        ["066", "Deep Violet", "#511E78"], ["067", "Plum", "#5E2352"], ["068", "Eggplant", "#43183B"],
+        ["069", "Blue Violet", "#5B4B9E"], ["070", "Periwinkle", "#8E94D8"], ["071", "Iris", "#6C6AC0"],
+        ["072", "Indigo Violet", "#483D8B"], ["073", "Midnight Purple", "#311B52"], ["074", "Dusky Violet", "#6A5A78"],
+
+        // Blues & Cyans
+        ["059", "Peacock Blue", "#007BA7"], ["075", "Ice Blue", "#D6F0FA"], ["076", "Powder Blue", "#B0E0F6"],
+        ["077", "Sky Blue", "#7EC8E3"], ["078", "Light Cerulean", "#5AB2E0"], ["079", "Cerulean Blue", "#2A93D5"],
+        ["080", "Azure Blue", "#1D7EC2"], ["081", "Cobalt Blue", "#1A5BB5"], ["082", "Ultramarine", "#24429E"],
+        ["083", "Royal Blue", "#1F3A8A"], ["084", "Sapphire", "#162E6E"], ["085", "Navy Blue", "#11224D"],
+        ["086", "Prussian Blue", "#0C2340"], ["087", "Denim Blue", "#3B5978"], ["088", "Slate Blue", "#556B82"],
+        ["089", "Steel Blue", "#6C839B"], ["090", "Cornflower", "#6495ED"], ["091", "Electric Blue", "#0088FF"],
+        ["092", "Cyan", "#00B4D8"], ["093", "Aqua", "#38D0E0"], ["094", "Turquoise", "#00A8A8"],
+        ["095", "Deep Turquoise", "#007F82"], ["096", "Teal", "#006666"], ["097", "Dark Teal", "#00474A"],
+
+        // Greens & Olives
+        ["098", "Mint Green", "#B5EAD7"], ["099", "Seafoam", "#8EE0C0"], ["100", "Aquamarine", "#5CC8A8"],
+        ["101", "Jade Green", "#2FA884"], ["102", "Viridian", "#1F8A68"], ["103", "Emerald Green", "#167A52"],
+        ["104", "Pine Green", "#135C41"], ["105", "Forest Green", "#1B4D2E"], ["106", "Deep Forest", "#123520"],
+        ["107", "Chartreuse", "#D9ED4A"], ["108", "Lime Green", "#A8DF3B"], ["109", "Yellow Green", "#84CC16"],
+        ["110", "Apple Green", "#65B72E"], ["111", "Grass Green", "#4A9E2D"], ["112", "Leaf Green", "#3B8526"],
+        ["113", "Kelly Green", "#2E7D32"], ["114", "Sap Green", "#4D772E"], ["115", "Moss Green", "#607D3B"],
+        ["116", "Olive Green", "#6B7B32"], ["117", "Dark Olive", "#4A5622"], ["118", "Sage Green", "#8FA888"],
+        ["119", "Eucalyptus", "#6C8C74"], ["120", "Avocado", "#556B2F"], ["121", "Khaki Green", "#8B8C5A"],
+
+        // Skin Tones & Portrait Shades
+        ["122", "Porcelain", "#FDECE2"], ["123", "Fair Peach", "#FAD7C2"], ["124", "Light Skin", "#F4C2A6"],
+        ["125", "Warm Beige", "#E8B08E"], ["126", "Natural Tan", "#D99B76"], ["127", "Golden Tan", "#C6865E"],
+        ["128", "Caramel", "#B0704A"], ["129", "Bronze", "#965A38"], ["130", "Chestnut", "#7A4528"],
+        ["131", "Mahogany", "#5E321D"], ["132", "Deep Umber", "#422214"],
+
+        // Earth Tones & Browns
+        ["133", "Almond", "#E5D3B3"], ["134", "Fawn", "#CCA981"], ["135", "Camel", "#B88E5E"],
+        ["136", "Raw Sienna", "#A66E38"], ["137", "Burnt Sienna", "#964B28"], ["138", "Cinnamon", "#8C4A2F"],
+        ["139", "Copper", "#B8653B"], ["140", "Rust", "#8B3A22"], ["141", "Saddle Brown", "#7B4425"],
+        ["142", "Chocolate", "#5C3317"], ["143", "Cocoa", "#4B2B1B"], ["144", "Raw Umber", "#6E553C"],
+        ["145", "Burnt Umber", "#533A28"], ["146", "Sepia Brown", "#443122"], ["147", "Espresso", "#2E1E14"],
+        ["148", "Taupe", "#8B7D72"], ["149", "Warm Taupe", "#A6978A"], ["150", "Driftwood", "#75675C"],
+
+        // Warm Greys, Cool Greys & Blacks
+        ["151", "Warm Grey 10%", "#EAE6E1"], ["152", "Warm Grey 20%", "#D6D0C8"], ["153", "Warm Grey 30%", "#BDB6AC"],
+        ["154", "Warm Grey 50%", "#968E84"], ["155", "Warm Grey 70%", "#6B645C"], ["156", "Warm Grey 90%", "#3D3833"],
+        ["157", "Cool Grey 10%", "#E6EAEE"], ["158", "Cool Grey 20%", "#CBD2D9"], ["159", "Cool Grey 30%", "#AEB7C2"],
+        ["168", "Cool Grey 50%", "#828D99"], ["169", "Cool Grey 70%", "#59636E"], ["170", "Cool Grey 90%", "#323940"],
+        ["171", "Silver", "#C0C4C8"], ["172", "Pewter", "#8E949B"], ["173", "Graphite Grey", "#52565C"],
+        ["174", "Charcoal", "#2E3136"], ["175", "Soft Black", "#1C1E21"], ["001", "Black", "#08080A"],
+
+        // Extra Specialty Accents to reach full 180
+        ["176", "Neon Yellow", "#EFFF33"], ["177", "Neon Orange", "#FF5E1A"], ["178", "Neon Pink", "#FF2E93"],
+        ["179", "Metallic Gold", "#C9A23F"], ["180", "Metallic Bronze", "#9C7144"], ["181", "Pastel Mint", "#CCF2E4"],
+        ["182", "Pastel Lilac", "#E6D5F7"], ["183", "Pastel Peach", "#FFE0CC"], ["184", "Pastel Sky", "#CFE8FC"],
+        ["185", "Muted Teal", "#4E7A7C"], ["186", "Deep Crimson", "#780B1E"], ["187", "Harvest Gold", "#D49B27"],
+        ["188", "Ocean Blue", "#0E5A8A"], ["189", "Spruce", "#2B5B4E"], ["190", "Ash Grey", "#9EA3A8"],
+        ["191", "Storm Blue", "#3E4E63"]
+      ];
+      return raw.slice(0, 180).map(([code, name, hex]) => ({ code, name, hex }));
+    }
+
+    const KALOUR_180 = buildKalour180Palette();
+
+    function buildClassicSubset(count) {
+      const step = KALOUR_180.length / count;
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const item = KALOUR_180[Math.min(KALOUR_180.length - 1, Math.floor(i * step))];
+        list.push({
+          code: String(i + 1),
+          name: item.name,
+          hex: item.hex
+        });
+      }
+      return list;
+    }
+
+    const PALETTES = {
+      kalour180: {
+        label: "Kalour 180 Colored Pencils",
+        hint: "Uses official 3-digit Kalour barrel codes & artist names.",
+        luminanceMode: false,
+        colors: KALOUR_180
+      },
+      classic64: {
+        label: "Classic 64-Color Blueprint",
+        hint: "64 rich artist colors numbered 1–64.",
+        luminanceMode: false,
+        colors: buildClassicSubset(64)
+      },
+      classic50: {
+        label: "Classic 50-Color Blueprint",
+        hint: "50 balanced colors numbered 1–50.",
+        luminanceMode: false,
+        colors: buildClassicSubset(50)
+      },
+      classic32: {
+        label: "Classic 32-Color Blueprint",
+        hint: "32 essential colors for simpler, relaxing pieces.",
+        luminanceMode: false,
+        colors: buildClassicSubset(32)
+      },
+      greyscale12: {
+        label: "Greyscale Colored Pencils (12)",
+        hint: "Uses luminance matching (0.299R + 0.587G + 0.114B) for crisp B&W shading.",
+        luminanceMode: true,
+        colors: [
+          { code: "G1", name: "White", hex: "#FFFFFF" },
+          { code: "G2", name: "Cool Grey 10%", hex: "#EAEAEA" },
+          { code: "G3", name: "Cool Grey 20%", hex: "#D4D4D4" },
+          { code: "G4", name: "Silver Grey", hex: "#BDBDBD" },
+          { code: "G5", name: "Cool Grey 40%", hex: "#A3A3A3" },
+          { code: "G6", name: "Medium Grey", hex: "#8A8A8A" },
+          { code: "G7", name: "Slate Grey", hex: "#707070" },
+          { code: "G8", name: "Cool Grey 70%", hex: "#575757" },
+          { code: "G9", name: "Dark Grey", hex: "#3F3F3F" },
+          { code: "G10", name: "Charcoal Grey", hex: "#2B2B2B" },
+          { code: "G11", name: "Deep Charcoal", hex: "#1A1A1A" },
+          { code: "G12", name: "Ivory Black", hex: "#0A0A0A" }
+        ]
+      },
+      graphite12: {
+        label: "Graphite Sketching (4H–8B)",
+        hint: "Uses luminance matching for realistic graphite pencil grades.",
+        luminanceMode: true,
+        colors: [
+          { code: "0", name: "Paper (Blank)", hex: "#F8F8F8" },
+          { code: "4H", name: "4H Graphite", hex: "#E3E3E0" },
+          { code: "2H", name: "2H Graphite", hex: "#CFCFCC" },
+          { code: "H", name: "H Graphite", hex: "#BDBDB9" },
+          { code: "HB", name: "HB Graphite", hex: "#A6A6A2" },
+          { code: "B", name: "B Graphite", hex: "#8F8F8B" },
+          { code: "2B", name: "2B Graphite", hex: "#787874" },
+          { code: "3B", name: "3B Graphite", hex: "#61615D" },
+          { code: "4B", name: "4B Graphite", hex: "#4A4A47" },
+          { code: "6B", name: "6B Graphite", hex: "#333330" },
+          { code: "8B", name: "8B Graphite", hex: "#1F1F1D" },
+          { code: "CH", name: "Charcoal", hex: "#0D0D0C" }
+        ]
+      },
+      sepia10: {
+        label: "Sepia & Vintage (10)",
+        hint: "Uses luminance matching for warm vintage sepia tones.",
+        luminanceMode: true,
+        colors: [
+          { code: "S1", name: "Cream", hex: "#FAF3E6" },
+          { code: "S2", name: "Sand", hex: "#E8D5B7" },
+          { code: "S3", name: "Tan", hex: "#D2B48C" },
+          { code: "S4", name: "Warm Ochre", hex: "#B8926A" },
+          { code: "S5", name: "Raw Sienna", hex: "#9A7248" },
+          { code: "S6", name: "Burnt Umber", hex: "#7B5432" },
+          { code: "S7", name: "Sepia", hex: "#5E3C22" },
+          { code: "S8", name: "Dark Umber", hex: "#422817" },
+          { code: "S9", name: "Espresso", hex: "#29180D" },
+          { code: "S10", name: "Deep Black-Brown", hex: "#140B06" }
+        ]
+      }
+    };
+
+    // Precompute RGB & Luminance for every palette color
+    Object.values(PALETTES).forEach(p => {
+      p.colors.forEach(c => {
+        const clean = c.hex.replace('#', '');
+        c.r = parseInt(clean.substring(0, 2), 16);
+        c.g = parseInt(clean.substring(2, 4), 16);
+        c.b = parseInt(clean.substring(4, 6), 16);
+        c.lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+      });
+    });
+
+    /*************************************************************************
+     * 2. APPLICATION STATE & DOM REFERENCES
+     *************************************************************************/
+    const state = {
+      sourceImage: null,
+      fileName: 'blueprint',
+      activeTab: 'blueprint',
+      hasResult: false,
+      isGenerating: false,
+      isProUnlocked: false,
+      usedLegend: [],
+      lastRegions: null,
+      lastPaletteColors: null,
+      workW: 0,
+      workH: 0,
+      outW: 0,
+      outH: 0,
+      regionMap: null,
+      colorIndexMap: null
+    };
+
+    const els = {
+      // Pro Gate & Modal
+      proHeaderBadge: document.getElementById('proHeaderBadge'),
+      proHeaderIcon: document.getElementById('proHeaderIcon'),
+      proHeaderText: document.getElementById('proHeaderText'),
+      proLockTestBtn: document.getElementById('proLockTestBtn'),
+      proModal: document.getElementById('proModal'),
+      closeProModalBtn: document.getElementById('closeProModalBtn'),
+      proCheckoutLink: document.getElementById('proCheckoutLink'),
+      proCheckoutBtnText: document.getElementById('proCheckoutBtnText'),
+      proCodeInput: document.getElementById('proCodeInput'),
+      proUnlockSubmitBtn: document.getElementById('proUnlockSubmitBtn'),
+      proCodeError: document.getElementById('proCodeError'),
+
+      // Upload & Camera
+      imageInput: document.getElementById('imageInput'),
+      nativeCameraInput: document.getElementById('nativeCameraInput'),
+      uploadPhotoBtn: document.getElementById('uploadPhotoBtn'),
+      takePhotoBtn: document.getElementById('takePhotoBtn'),
+      dropZone: document.getElementById('dropZone'),
+      uploadPrompt: document.getElementById('uploadPrompt'),
+      uploadPreviewWrap: document.getElementById('uploadPreviewWrap'),
+      uploadThumb: document.getElementById('uploadThumb'),
+      uploadFileName: document.getElementById('uploadFileName'),
+      uploadFileDims: document.getElementById('uploadFileDims'),
+
+      // Camera Modal
+      cameraModal: document.getElementById('cameraModal'),
+      cameraVideo: document.getElementById('cameraVideo'),
+      cameraCaptureCanvas: document.getElementById('cameraCaptureCanvas'),
+      cameraGuideOverlay: document.getElementById('cameraGuideOverlay'),
+      cameraGuideBox: document.getElementById('cameraGuideBox'),
+      cameraAspectBadge: document.getElementById('cameraAspectBadge'),
+      cameraLiveControls: document.getElementById('cameraLiveControls'),
+      cameraReviewControls: document.getElementById('cameraReviewControls'),
+      closeCameraBtn: document.getElementById('closeCameraBtn'),
+      flipCameraBtn: document.getElementById('flipCameraBtn'),
+      shutterBtn: document.getElementById('shutterBtn'),
+      useNativeCameraBtn: document.getElementById('useNativeCameraBtn'),
+      retakePhotoBtn: document.getElementById('retakePhotoBtn'),
+      usePhotoBtn: document.getElementById('usePhotoBtn'),
+
+      // Settings & Generate Buttons
+      paletteSelect: document.getElementById('paletteSelect'),
+      paletteHint: document.getElementById('paletteHint'),
+      aspectSelect: document.getElementById('aspectSelect'),
+      autoTuneToggle: document.getElementById('autoTuneToggle'),
+      maxColorsSlider: document.getElementById('maxColorsSlider'),
+      maxColorsVal: document.getElementById('maxColorsVal'),
+      smoothingSlider: document.getElementById('smoothingSlider'),
+      smoothingVal: document.getElementById('smoothingVal'),
+      lineOpacitySlider: document.getElementById('lineOpacitySlider'),
+      lineOpacityVal: document.getElementById('lineOpacityVal'),
+      fontSizeSlider: document.getElementById('fontSizeSlider'),
+      fontSizeVal: document.getElementById('fontSizeVal'),
+      generateBtn: document.getElementById('generateBtn'),
+      generateBtnText: document.getElementById('generateBtnText'),
+      regenerateBtn: document.getElementById('regenerateBtn'),
+
+      // Export & Print
+      exportCard: document.getElementById('exportCard'),
+      dlBlueprintBtn: document.getElementById('dlBlueprintBtn'),
+      dlPreviewBtn: document.getElementById('dlPreviewBtn'),
+      dlLegendBtn: document.getElementById('dlLegendBtn'),
+      printBtn: document.getElementById('printBtn'),
+      printImage: document.getElementById('printImage'),
+
+      // Preview & Legend
+      emptyState: document.getElementById('emptyState'),
+      loadingOverlay: document.getElementById('loadingOverlay'),
+      loadingText: document.getElementById('loadingText'),
+      blueprintCanvas: document.getElementById('blueprintCanvas'),
+      previewCanvas: document.getElementById('previewCanvas'),
+      compareWrap: document.getElementById('compareWrap'),
+      compareBaseCanvas: document.getElementById('compareBaseCanvas'),
+      compareTopCanvas: document.getElementById('compareTopCanvas'),
+      compareOverlay: document.getElementById('compareOverlay'),
+      compareDivider: document.getElementById('compareDivider'),
+      statsBadge: document.getElementById('statsBadge'),
+      statColors: document.getElementById('statColors'),
+      statRegions: document.getElementById('statRegions'),
+      legendSection: document.getElementById('legendSection'),
+      legendGrid: document.getElementById('legendGrid'),
+      legendCountBadge: document.getElementById('legendCountBadge'),
+
+      // Supplies & Toasts
+      pencilSuppliesGrid: document.getElementById('pencilSuppliesGrid'),
+      cardstockSuppliesGrid: document.getElementById('cardstockSuppliesGrid'),
+      toggleAllPencilsBtn: document.getElementById('toggleAllPencilsBtn'),
+      toastContainer: document.getElementById('toastContainer')
+    };
+
+    /*************************************************************************
+     * 2B. PRO UNLOCK STATE, MODAL & URL AUTO-UNLOCK
+     *************************************************************************/
+    function isValidProCode(rawCode) {
+      if (!rawCode) return false;
+      const normalized = String(rawCode).trim().toUpperCase();
+      return PRO_CONFIG.validCodes.some(c => c.toUpperCase() === normalized);
+    }
+
+    function openProModal() {
+      els.proCodeError.classList.add('hidden');
+      els.proCodeInput.value = '';
+      els.proModal.classList.remove('hidden');
+      setTimeout(() => els.proCodeInput.focus(), 60);
+    }
+
+    function closeProModal() {
+      els.proModal.classList.add('hidden');
+    }
+
+    function applyProUIState() {
+      const unlocked = state.isProUnlocked;
+      document.body.classList.toggle('pro-unlocked', unlocked);
+
+      if (unlocked) {
+        els.proHeaderBadge.className = 'flex items-center gap-2 text-xs font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 rounded-xl px-3.5 py-2 transition-colors';
+        els.proHeaderText.textContent = 'Pro Unlocked';
+        els.proHeaderIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />';
+        els.proLockTestBtn.classList.remove('hidden');
+      } else {
+        els.proHeaderBadge.className = 'flex items-center gap-2 text-xs font-semibold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-xl px-3.5 py-2 transition-colors';
+        els.proHeaderText.textContent = 'Free Preview • Unlock Pro';
+        els.proHeaderIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />';
+        els.proLockTestBtn.classList.add('hidden');
+      }
+
+      document.querySelectorAll('.pro-lock-icon, .pro-pill').forEach(el => {
+        el.classList.toggle('hidden', unlocked);
+      });
+      document.querySelectorAll('.pro-unlocked-icon').forEach(el => {
+        el.classList.toggle('hidden', !unlocked);
+      });
+
+      if (state.hasResult) {
+        renderBlueprintCanvasOnly();
+      }
+    }
+
+    function setProUnlocked(unlocked, notify = false) {
+      state.isProUnlocked = unlocked;
+      try {
+        if (unlocked) {
+          localStorage.setItem(PRO_CONFIG.storageKey, 'true');
+        } else {
+          localStorage.removeItem(PRO_CONFIG.storageKey);
+        }
+      } catch (e) {
+        // Ignore storage errors in restricted iframes/private browsing
+      }
+      applyProUIState();
+      if (notify) {
+        showToast(
+          unlocked ? 'Pro Pass unlocked! Watermarks removed & all exports enabled.' : 'Re-locked to Free Preview mode for testing.',
+          unlocked ? 'success' : 'info'
+        );
+      }
+    }
+
+    function initProState() {
+      els.proCheckoutLink.href = PRO_CONFIG.checkoutUrl;
+      els.proCheckoutBtnText.textContent = `Get Lifetime Pro Pass (${PRO_CONFIG.priceDisplay})`;
+
+      // Check URL ?code=XXXX for direct post-checkout auto-unlock links
+      let autoUnlocked = false;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlCode = params.get('code');
+        if (urlCode && isValidProCode(urlCode)) {
+          autoUnlocked = true;
+          setProUnlocked(true, true);
+        }
+      } catch (e) {}
+
+      if (!autoUnlocked) {
+        let saved = false;
+        try {
+          saved = localStorage.getItem(PRO_CONFIG.storageKey) === 'true';
+        } catch (e) {}
+        state.isProUnlocked = saved;
+        applyProUIState();
+      }
+    }
+
+    els.proHeaderBadge.addEventListener('click', () => {
+      if (!state.isProUnlocked) openProModal();
+    });
+
+    els.proLockTestBtn.addEventListener('click', () => {
+      setProUnlocked(false, true);
+    });
+
+    els.closeProModalBtn.addEventListener('click', closeProModal);
+    els.proModal.addEventListener('click', e => {
+      if (e.target === els.proModal) closeProModal();
+    });
+
+    function handleProCodeSubmit() {
+      if (isValidProCode(els.proCodeInput.value)) {
+        els.proCodeError.classList.add('hidden');
+        setProUnlocked(true, true);
+        closeProModal();
+      } else {
+        els.proCodeError.classList.remove('hidden');
+      }
+    }
+
+    els.proUnlockSubmitBtn.addEventListener('click', handleProCodeSubmit);
+    els.proCodeInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') handleProCodeSubmit();
+    });
+
+    initProState();
+
+    /*************************************************************************
+     * 3. TOAST NOTIFICATIONS, UI LABELS & SUPPLIES RENDERER
+     *************************************************************************/
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+        info: 'bg-slate-900/95 border-indigo-500/40 text-slate-100'
+      };
+      toast.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function updateSliderLabels() {
+      const paletteObj = PALETTES[els.paletteSelect.value];
+      els.paletteHint.textContent = paletteObj ? paletteObj.hint : '';
+
+      const maxCol = parseInt(els.maxColorsSlider.value, 10);
+      els.maxColorsVal.textContent = maxCol >= 65 ? 'All palette colors' : `${maxCol} colors`;
+
+      const smoothNames = { 1: 'Fine (1)', 2: 'Detailed (2)', 3: 'Balanced (3)', 4: 'Smooth (4)', 5: 'Simple (5)' };
+      els.smoothingVal.textContent = smoothNames[els.smoothingSlider.value] || 'Balanced (3)';
+
+      els.lineOpacityVal.textContent = `${els.lineOpacitySlider.value}%`;
+      els.fontSizeVal.textContent = `${els.fontSizeSlider.value}px`;
+    }
+
+    let showAllPencilSets = false;
+
+    function createSupplyCard(item, isMatch = false) {
+      const card = document.createElement('div');
+      card.className = isMatch
+        ? 'flex flex-col justify-between gap-3 bg-indigo-950/35 border border-indigo-500/45 rounded-xl p-3.5 shadow-sm'
+        : 'flex flex-col justify-between gap-3 bg-slate-950/75 border border-slate-800 rounded-xl p-3.5';
+
+      const badgeHtml = isMatch
+        ? `<span class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded-md px-2 py-0.5 mb-1.5">
+             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+             Matches Active Palette
+           </span>`
+        : '';
+
+      card.innerHTML = `
+        <div>
+          ${badgeHtml}
+          <h4 class="text-xs sm:text-sm font-semibold text-slate-100 leading-snug">${item.name}</h4>
+          <p class="text-[11px] sm:text-xs text-slate-400 mt-1 leading-relaxed">${item.note}</p>
+        </div>
+        <a href="${item.url}" target="_blank" rel="noopener noreferrer sponsored"
+           class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto self-start px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors">
+          <span>Shop on Amazon</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      `;
+      return card;
+    }
+
+    function renderSuppliesSection() {
+      const activePaletteKey = els.paletteSelect.value;
+
+      const matchingPencils = SUPPLIES.pencils.filter(p => p.palettes.includes(activePaletteKey));
+      const otherPencils = SUPPLIES.pencils.filter(p => !p.palettes.includes(activePaletteKey));
+      const visiblePencils = showAllPencilSets ? [...matchingPencils, ...otherPencils] : matchingPencils;
+
+      els.pencilSuppliesGrid.innerHTML = '';
+      visiblePencils.forEach(item => {
+        const isMatch = item.palettes.includes(activePaletteKey);
+        els.pencilSuppliesGrid.appendChild(createSupplyCard(item, isMatch));
+      });
+
+      els.toggleAllPencilsBtn.textContent = showAllPencilSets
+        ? 'Show Matching Only'
+        : `Show All Pencil Sets (${SUPPLIES.pencils.length})`;
+
+      if (els.cardstockSuppliesGrid.children.length === 0) {
+        SUPPLIES.cardstock.forEach(item => {
+          els.cardstockSuppliesGrid.appendChild(createSupplyCard(item, false));
+        });
+      }
+    }
+
+    els.toggleAllPencilsBtn.addEventListener('click', () => {
+      showAllPencilSets = !showAllPencilSets;
+      renderSuppliesSection();
+    });
+
+    // Wire up live slider & dropdown updates
+    els.maxColorsSlider.addEventListener('input', updateSliderLabels);
+    els.smoothingSlider.addEventListener('input', updateSliderLabels);
+    els.lineOpacitySlider.addEventListener('input', () => {
+      updateSliderLabels();
+      if (state.hasResult) renderBlueprintCanvasOnly();
+    });
+    els.fontSizeSlider.addEventListener('input', () => {
+      updateSliderLabels();
+      if (state.hasResult) renderBlueprintCanvasOnly();
+    });
+    els.paletteSelect.addEventListener('change', () => {
+      updateSliderLabels();
+      renderSuppliesSection();
+    });
+
+    updateSliderLabels();
+    renderSuppliesSection();
+
+    /*************************************************************************
+     * 4. TABS & SPLIT COMPARE INTERACTION
+     *************************************************************************/
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const active = b.dataset.tab === state.activeTab;
+          b.className = active
+            ? 'tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition-all'
+            : 'tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all';
+        });
+        syncVisibleTab();
+      });
+    });
+
+    function syncVisibleTab() {
+      if (!state.hasResult) return;
+      els.emptyState.classList.add('hidden');
+      els.blueprintCanvas.classList.toggle('hidden', state.activeTab !== 'blueprint');
+      els.previewCanvas.classList.toggle('hidden', state.activeTab !== 'preview');
+      els.compareWrap.classList.toggle('hidden', state.activeTab !== 'compare');
+      if (state.activeTab === 'compare') {
+        syncCompareDimensions();
+      }
+    }
+
+    let isDraggingCompare = false;
+    function updateComparePosition(clientX) {
+      const rect = els.compareWrap.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      let pct = ((clientX - rect.left) / rect.width) * 100;
+      pct = Math.max(0, Math.min(100, pct));
+      els.compareOverlay.style.width = `${pct}%`;
+      els.compareDivider.style.left = `${pct}%`;
+    }
+
+    function syncCompareDimensions() {
+      const baseRect = els.compareBaseCanvas.getBoundingClientRect();
+      if (baseRect.width > 0) {
+        els.compareTopCanvas.style.width = `${baseRect.width}px`;
+        els.compareTopCanvas.style.height = `${baseRect.height}px`;
+      }
+    }
+
+    els.compareWrap.addEventListener('mousedown', e => {
+      isDraggingCompare = true;
+      updateComparePosition(e.clientX);
+    });
+    window.addEventListener('mousemove', e => {
+      if (isDraggingCompare) updateComparePosition(e.clientX);
+    });
+    window.addEventListener('mouseup', () => { isDraggingCompare = false; });
+
+    els.compareWrap.addEventListener('touchstart', e => {
+      isDraggingCompare = true;
+      if (e.touches[0]) updateComparePosition(e.touches[0].clientX);
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (isDraggingCompare && e.touches[0]) updateComparePosition(e.touches[0].clientX);
+    }, { passive: true });
+    window.addEventListener('touchend', () => { isDraggingCompare = false; });
+    window.addEventListener('resize', () => {
+      if (state.activeTab === 'compare' && state.hasResult) syncCompareDimensions();
+    });
+
+    /*************************************************************************
+     * 5. IMAGE UPLOAD, DRAG-AND-DROP & LIVE CAMERA INTEGRATION
+     *************************************************************************/
+    function loadImageFromDataUrl(dataUrl, displayName) {
+      const img = new Image();
+      img.onload = () => {
+        state.sourceImage = img;
+        state.fileName = displayName.replace(/\.[^/.]+$/, '');
+        els.uploadThumb.src = dataUrl;
+        els.uploadFileName.textContent = displayName;
+        els.uploadFileDims.textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+        els.uploadPrompt.classList.add('hidden');
+        els.uploadPreviewWrap.classList.remove('hidden');
+
+        // Auto-generate blueprint immediately upon upload or camera capture
+        generateBlueprint();
+      };
+      img.onerror = () => showToast('Could not read that image.', 'error');
+      img.src = dataUrl;
+    }
+
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Please select a valid image file (JPG, PNG, or WebP).', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = ev => loadImageFromDataUrl(ev.target.result, file.name);
+      reader.onerror = () => showToast('Error reading image file.', 'error');
+      reader.readAsDataURL(file);
+    }
+
+    els.uploadPhotoBtn.addEventListener('click', () => els.imageInput.click());
+    els.dropZone.addEventListener('click', () => els.imageInput.click());
+
+    els.imageInput.addEventListener('change', e => {
+      if (e.target.files && e.target.files[0]) {
+        handleImageFile(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+
+    els.nativeCameraInput.addEventListener('change', e => {
+      if (e.target.files && e.target.files[0]) {
+        handleImageFile(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      els.dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        els.dropZone.classList.add('border-indigo-500', 'bg-indigo-500/10');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      els.dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        els.dropZone.classList.remove('border-indigo-500', 'bg-indigo-500/10');
+      });
+    });
+    els.dropZone.addEventListener('drop', e => {
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleImageFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Live Camera Modal State & Helpers
+    let cameraStream = null;
+    let cameraFacingMode = 'environment';
+    let capturedDataUrl = null;
+
+    function stopCameraStream() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+      els.cameraVideo.srcObject = null;
+    }
+
+    function updateCameraGuideBox() {
+      const mode = els.aspectSelect.value;
+      if (mode === '8x10') {
+        els.cameraAspectBadge.textContent = '8×10 Portrait';
+        els.cameraGuideBox.style.aspectRatio = '8 / 10';
+        els.cameraGuideBox.style.height = '78%';
+        els.cameraGuideBox.style.width = 'auto';
+        els.cameraGuideBox.style.maxWidth = '90%';
+      } else if (mode === '10x8') {
+        els.cameraAspectBadge.textContent = '10×8 Landscape';
+        els.cameraGuideBox.style.aspectRatio = '10 / 8';
+        els.cameraGuideBox.style.width = '88%';
+        els.cameraGuideBox.style.height = 'auto';
+        els.cameraGuideBox.style.maxHeight = '78%';
+      } else {
+        els.cameraAspectBadge.textContent = 'Original Ratio';
+        els.cameraGuideBox.style.aspectRatio = 'auto';
+        els.cameraGuideBox.style.width = '88%';
+        els.cameraGuideBox.style.height = '78%';
+        els.cameraGuideBox.style.maxWidth = '92%';
+        els.cameraGuideBox.style.maxHeight = '82%';
+      }
+    }
+
+    function setCameraReviewMode(isReview) {
+      els.cameraVideo.classList.toggle('hidden', isReview);
+      els.cameraGuideOverlay.classList.toggle('hidden', isReview);
+      els.cameraCaptureCanvas.classList.toggle('hidden', !isReview);
+      els.cameraLiveControls.classList.toggle('hidden', isReview);
+      els.cameraReviewControls.classList.toggle('hidden', !isReview);
+    }
+
+    function closeCameraModal() {
+      stopCameraStream();
+      capturedDataUrl = null;
+      setCameraReviewMode(false);
+      els.cameraModal.classList.add('hidden');
+    }
+
+    async function startCameraStream() {
+      stopCameraStream();
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: cameraFacingMode },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+        els.cameraVideo.srcObject = cameraStream;
+        await els.cameraVideo.play();
+      } catch (err) {
+        console.warn('Live camera unavailable, falling back to native camera input:', err);
+        closeCameraModal();
+        showToast('Opening native phone camera...', 'info');
+        els.nativeCameraInput.click();
+      }
+    }
+
+    els.takePhotoBtn.addEventListener('click', () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        els.nativeCameraInput.click();
+        return;
+      }
+      cameraFacingMode = 'environment';
+      capturedDataUrl = null;
+      updateCameraGuideBox();
+      setCameraReviewMode(false);
+      els.cameraModal.classList.remove('hidden');
+      startCameraStream();
+    });
+
+    els.closeCameraBtn.addEventListener('click', closeCameraModal);
+
+    els.flipCameraBtn.addEventListener('click', () => {
+      cameraFacingMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
+      startCameraStream();
+    });
+
+    els.useNativeCameraBtn.addEventListener('click', () => {
+      closeCameraModal();
+      els.nativeCameraInput.click();
+    });
+
+    els.shutterBtn.addEventListener('click', () => {
+      const video = els.cameraVideo;
+      if (!video.videoWidth || !video.videoHeight) return;
+
+      // Safely cap captured dimensions to max 1600px on longest edge for mobile memory safety
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+      const canvas = els.cameraCaptureCanvas;
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      const ctx = canvas.getContext('2d');
+
+      ctx.save();
+      if (cameraFacingMode === 'user') {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+
+      capturedDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      setCameraReviewMode(true);
+    });
+
+    els.retakePhotoBtn.addEventListener('click', () => {
+      capturedDataUrl = null;
+      setCameraReviewMode(false);
+    });
+
+    els.usePhotoBtn.addEventListener('click', () => {
+      if (!capturedDataUrl) return;
+      const finalUrl = capturedDataUrl;
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      closeCameraModal();
+      loadImageFromDataUrl(finalUrl, `camera_${timestamp}.jpg`);
+    });
+
+    /*************************************************************************
+     * 6. IMAGE PROCESSING & BLUEPRINT GENERATION ENGINE
+     *************************************************************************/
+    const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 20)));
+
+    // Perceptual color distance (Redmean weighted RGB)
+    function colorDistSq(r1, g1, b1, r2, g2, b2) {
+      const rMean = (r1 + r2) * 0.5;
+      const dr = r1 - r2;
+      const dg = g1 - g2;
+      const db = b1 - b2;
+      return (2 + rMean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rMean) / 256) * db * db;
+    }
+
+    // Gentle auto-levels + vibrancy boost
+    function applyAutoTune(data) {
+      const histR = new Uint32Array(256);
+      const histG = new Uint32Array(256);
+      const histB = new Uint32Array(256);
+      const totalPixels = data.length / 4;
+
+      for (let i = 0; i < data.length; i += 4) {
+        histR[data[i]]++;
+        histG[data[i + 1]]++;
+        histB[data[i + 2]]++;
+      }
+
+      function getBounds(hist) {
+        const lowCut = totalPixels * 0.015;
+        const highCut = totalPixels * 0.985;
+        let acc = 0, min = 0, max = 255;
+        for (let i = 0; i < 256; i++) {
+          acc += hist[i];
+          if (acc >= lowCut) { min = i; break; }
+        }
+        acc = 0;
+        for (let i = 0; i < 256; i++) {
+          acc += hist[i];
+          if (acc >= highCut) { max = i; break; }
+        }
+        if (max <= min) return [0, 255];
+        return [min, max];
+      }
+
+      const [minR, maxR] = getBounds(histR);
+      const [minG, maxG] = getBounds(histG);
+      const [minB, maxB] = getBounds(histB);
+
+      const scaleR = 255 / (maxR - minR);
+      const scaleG = 255 / (maxG - minG);
+      const scaleB = 255 / (maxB - minB);
+
+      for (let i = 0; i < data.length; i += 4) {
+        let r = Math.max(0, Math.min(255, (data[i] - minR) * scaleR));
+        let g = Math.max(0, Math.min(255, (data[i + 1] - minG) * scaleG));
+        let b = Math.max(0, Math.min(255, (data[i + 2] - minB) * scaleB));
+
+        const avg = (r + g + b) / 3;
+        r = Math.max(0, Math.min(255, avg + (r - avg) * 1.14));
+        g = Math.max(0, Math.min(255, avg + (g - avg) * 1.14));
+        b = Math.max(0, Math.min(255, avg + (b - avg) * 1.14));
+
+        data[i] = r;
+        data[i + 1] = g;
+        data[i + 2] = b;
+      }
+    }
+
+    // Fast separable box blur for pre-smoothing noise
+    function boxBlur(data, w, h, radius) {
+      if (radius < 1) return;
+      const tmp = new Uint8ClampedArray(data.length);
+      const div = radius * 2 + 1;
+
+      for (let y = 0; y < h; y++) {
+        let rSum = 0, gSum = 0, bSum = 0;
+        const rowOff = y * w;
+        for (let k = -radius; k <= radius; k++) {
+          const x = Math.max(0, Math.min(w - 1, k));
+          const idx = (rowOff + x) * 4;
+          rSum += data[idx]; gSum += data[idx + 1]; bSum += data[idx + 2];
+        }
+        for (let x = 0; x < w; x++) {
+          const outIdx = (rowOff + x) * 4;
+          tmp[outIdx] = rSum / div;
+          tmp[outIdx + 1] = gSum / div;
+          tmp[outIdx + 2] = bSum / div;
+          tmp[outIdx + 3] = 255;
+
+          const remX = Math.max(0, x - radius);
+          const addX = Math.min(w - 1, x + radius + 1);
+          const remIdx = (rowOff + remX) * 4;
+          const addIdx = (rowOff + addX) * 4;
+          rSum += data[addIdx] - data[remIdx];
+          gSum += data[addIdx + 1] - data[remIdx + 1];
+          bSum += data[addIdx + 2] - data[remIdx + 2];
+        }
+      }
+
+      for (let x = 0; x < w; x++) {
+        let rSum = 0, gSum = 0, bSum = 0;
+        for (let k = -radius; k <= radius; k++) {
+          const y = Math.max(0, Math.min(h - 1, k));
+          const idx = (y * w + x) * 4;
+          rSum += tmp[idx]; gSum += tmp[idx + 1]; bSum += tmp[idx + 2];
+        }
+        for (let y = 0; y < h; y++) {
+          const outIdx = (y * w + x) * 4;
+          data[outIdx] = rSum / div;
+          data[outIdx + 1] = gSum / div;
+          data[outIdx + 2] = bSum / div;
+
+          const remY = Math.max(0, y - radius);
+          const addY = Math.min(h - 1, y + radius + 1);
+          const remIdx = (remY * w + x) * 4;
+          const addIdx = (addY * w + x) * 4;
+          rSum += tmp[addIdx] - tmp[remIdx];
+          gSum += tmp[addIdx + 1] - tmp[remIdx + 1];
+          bSum += tmp[addIdx + 2] - tmp[remIdx + 2];
+        }
+      }
+    }
+
+    // Connected-component labeling (4-connected)
+    function labelConnectedRegions(colorIndexMap, w, h) {
+      const total = w * h;
+      const regionMap = new Int32Array(total).fill(-1);
+      const regions = [];
+      const queue = new Int32Array(total);
+
+      for (let i = 0; i < total; i++) {
+        if (regionMap[i] !== -1) continue;
+        const colorIdx = colorIndexMap[i];
+        const regId = regions.length;
+        let head = 0, tail = 0;
+        queue[tail++] = i;
+        regionMap[i] = regId;
+
+        let sumX = 0, sumY = 0;
+
+        while (head < tail) {
+          const p = queue[head++];
+          const px = p % w;
+          const py = (p - px) / w;
+          sumX += px;
+          sumY += py;
+
+          if (px > 0 && regionMap[p - 1] === -1 && colorIndexMap[p - 1] === colorIdx) {
+            regionMap[p - 1] = regId; queue[tail++] = p - 1;
+          }
+          if (px < w - 1 && regionMap[p + 1] === -1 && colorIndexMap[p + 1] === colorIdx) {
+            regionMap[p + 1] = regId; queue[tail++] = p + 1;
+          }
+          if (py > 0 && regionMap[p - w] === -1 && colorIndexMap[p - w] === colorIdx) {
+            regionMap[p - w] = regId; queue[tail++] = p - w;
+          }
+          if (py < h - 1 && regionMap[p + w] === -1 && colorIndexMap[p + w] === colorIdx) {
+            regionMap[p + w] = regId; queue[tail++] = p + w;
+          }
+        }
+
+        regions.push({
+          id: regId,
+          colorIdx,
+          area: tail,
+          labelX: Math.round(sumX / tail),
+          labelY: Math.round(sumY / tail),
+          maxDist: 1
+        });
+      }
+
+      return { regionMap, regions };
+    }
+
+    // Merge tiny speck regions into their most frequent neighboring color
+    function mergeSmallRegions(colorIndexMap, w, h, minArea) {
+      for (let pass = 0; pass < 2; pass++) {
+        const { regionMap, regions } = labelConnectedRegions(colorIndexMap, w, h);
+        const total = w * h;
+
+        const neighborCounts = new Map();
+        for (let y = 0; y < h; y++) {
+          const row = y * w;
+          for (let x = 0; x < w; x++) {
+            const p = row + x;
+            const rId = regionMap[p];
+            if (regions[rId].area >= minArea) continue;
+
+            let counts = neighborCounts.get(rId);
+            if (!counts) { counts = new Map(); neighborCounts.set(rId, counts); }
+
+            if (x > 0 && regionMap[p - 1] !== rId) {
+              const c = colorIndexMap[p - 1];
+              counts.set(c, (counts.get(c) || 0) + 1);
+            }
+            if (x < w - 1 && regionMap[p + 1] !== rId) {
+              const c = colorIndexMap[p + 1];
+              counts.set(c, (counts.get(c) || 0) + 1);
+            }
+            if (y > 0 && regionMap[p - w] !== rId) {
+              const c = colorIndexMap[p - w];
+              counts.set(c, (counts.get(c) || 0) + 1);
+            }
+            if (y < h - 1 && regionMap[p + w] !== rId) {
+              const c = colorIndexMap[p + w];
+              counts.set(c, (counts.get(c) || 0) + 1);
+            }
+          }
+        }
+
+        const replaceColor = new Int32Array(regions.length).fill(-1);
+        neighborCounts.forEach((counts, rId) => {
+          let bestColor = -1, bestCount = -1;
+          counts.forEach((cnt, cIdx) => {
+            if (cnt > bestCount) { bestCount = cnt; bestColor = cIdx; }
+          });
+          replaceColor[rId] = bestColor;
+        });
+
+        let changed = 0;
+        for (let i = 0; i < total; i++) {
+          const rId = regionMap[i];
+          if (replaceColor[rId] !== -1) {
+            colorIndexMap[i] = replaceColor[rId];
+            changed++;
+          }
+        }
+        if (changed === 0) break;
+      }
+    }
+
+    // Compute largest inscribed interior point for every region
+    function computeInteriorLabelPoints(regionMap, regions, w, h) {
+      const total = w * h;
+      const dist = new Int16Array(total);
+      const INF = 10000;
+
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        for (let x = 0; x < w; x++) {
+          const p = row + x;
+          const rId = regionMap[p];
+          if (x === 0 || y === 0 || x === w - 1 || y === h - 1 ||
+              regionMap[p - 1] !== rId || regionMap[p + 1] !== rId ||
+              regionMap[p - w] !== rId || regionMap[p + w] !== rId) {
+            dist[p] = 1;
+          } else {
+            const up = dist[p - w];
+            const left = dist[p - 1];
+            dist[p] = Math.min(INF, Math.min(up, left) + 1);
+          }
+        }
+      }
+
+      for (let r = 0; r < regions.length; r++) {
+        regions[r].maxDist = 0;
+      }
+
+      for (let y = h - 1; y >= 0; y--) {
+        const row = y * w;
+        for (let x = w - 1; x >= 0; x--) {
+          const p = row + x;
+          const rId = regionMap[p];
+          if (dist[p] > 1) {
+            const down = dist[p + w];
+            const right = dist[p + 1];
+            dist[p] = Math.min(dist[p], Math.min(down, right) + 1);
+          }
+          const reg = regions[rId];
+          if (dist[p] > reg.maxDist) {
+            reg.maxDist = dist[p];
+            reg.labelX = x;
+            reg.labelY = y;
+          }
+        }
+      }
+    }
+
+    // Main Blueprint Generation Pipeline
+    async function generateBlueprint() {
+      if (!state.sourceImage) {
+        showToast('Please upload a photo or take one with your camera first.', 'error');
+        return;
+      }
+      if (state.isGenerating) return;
+
+      try {
+        state.isGenerating = true;
+        els.generateBtn.disabled = true;
+        els.regenerateBtn.disabled = true;
+        els.generateBtnText.textContent = 'Generating blueprint...';
+        els.loadingOverlay.classList.remove('hidden');
+        els.loadingText.textContent = 'Downscaling & tuning image...';
+        await nextFrame();
+
+        const img = state.sourceImage;
+        const aspectMode = els.aspectSelect.value;
+        const paletteObj = PALETTES[els.paletteSelect.value];
+        const maxColorsSetting = parseInt(els.maxColorsSlider.value, 10);
+        const smoothingLevel = parseInt(els.smoothingSlider.value, 10);
+
+        // Safely downscale large phone photos (e.g., 4000x3000) to fast working resolution
+        let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+        let workW, workH, outW, outH;
+
+        if (aspectMode === '8x10') {
+          const targetRatio = 8 / 10;
+          const imgRatio = sw / sh;
+          if (imgRatio > targetRatio) {
+            sw = sh * targetRatio;
+            sx = (img.naturalWidth - sw) / 2;
+          } else {
+            sh = sw / targetRatio;
+            sy = (img.naturalHeight - sh) / 2;
+          }
+          workW = 480; workH = 600;
+          outW = 1600; outH = 2000;
+        } else if (aspectMode === '10x8') {
+          const targetRatio = 10 / 8;
+          const imgRatio = sw / sh;
+          if (imgRatio > targetRatio) {
+            sw = sh * targetRatio;
+            sx = (img.naturalWidth - sw) / 2;
+          } else {
+            sh = sw / targetRatio;
+            sy = (img.naturalHeight - sh) / 2;
+          }
+          workW = 600; workH = 480;
+          outW = 2000; outH = 1600;
+        } else {
+          const maxWork = 560;
+          const scale = Math.min(maxWork / sw, maxWork / sh, 1);
+          workW = Math.max(120, Math.round(sw * scale));
+          workH = Math.max(120, Math.round(sh * scale));
+          const outScale = Math.min(2000 / workW, 2000 / workH);
+          outW = Math.round(workW * outScale);
+          outH = Math.round(workH * outScale);
+        }
+
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = workW;
+        workCanvas.height = workH;
+        const wCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+        wCtx.drawImage(img, sx, sy, sw, sh, 0, 0, workW, workH);
+        const imgData = wCtx.getImageData(0, 0, workW, workH);
+        const data = imgData.data;
+
+        if (els.autoTuneToggle.checked) {
+          applyAutoTune(data);
+        }
+
+        const blurRadii = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4 };
+        boxBlur(data, workW, workH, blurRadii[smoothingLevel]);
+
+        els.loadingText.textContent = `Matching to ${paletteObj.label}...`;
+        await nextFrame();
+
+        const fullColors = paletteObj.colors;
+        const totalPixels = workW * workH;
+        const colorIndexMap = new Int32Array(totalPixels);
+        const freq = new Uint32Array(fullColors.length);
+
+        if (paletteObj.luminanceMode) {
+          for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+            const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            let bestIdx = 0, bestDiff = Infinity;
+            for (let c = 0; c < fullColors.length; c++) {
+              const diff = Math.abs(lum - fullColors[c].lum);
+              if (diff < bestDiff) { bestDiff = diff; bestIdx = c; }
+            }
+            colorIndexMap[p] = bestIdx;
+            freq[bestIdx]++;
+          }
+        } else {
+          for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            let bestIdx = 0, bestDist = Infinity;
+            for (let c = 0; c < fullColors.length; c++) {
+              const col = fullColors[c];
+              const d = colorDistSq(r, g, b, col.r, col.g, col.b);
+              if (d < bestDist) { bestDist = d; bestIdx = c; }
+            }
+            colorIndexMap[p] = bestIdx;
+            freq[bestIdx]++;
+          }
+        }
+
+        let activePalette = fullColors;
+        if (maxColorsSetting < 65 && maxColorsSetting < fullColors.length) {
+          const ranked = [];
+          for (let c = 0; c < fullColors.length; c++) {
+            if (freq[c] > 0) ranked.push({ idx: c, count: freq[c] });
+          }
+          ranked.sort((a, b) => b.count - a.count);
+
+          const chosenIndices = ranked.slice(0, maxColorsSetting).map(item => item.idx);
+          activePalette = chosenIndices.map(idx => fullColors[idx]);
+
+          if (paletteObj.luminanceMode) {
+            for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+              const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+              let bestIdx = 0, bestDiff = Infinity;
+              for (let c = 0; c < activePalette.length; c++) {
+                const diff = Math.abs(lum - activePalette[c].lum);
+                if (diff < bestDiff) { bestDiff = diff; bestIdx = c; }
+              }
+              colorIndexMap[p] = bestIdx;
+            }
+          } else {
+            for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+              const r = data[i], g = data[i + 1], b = data[i + 2];
+              let bestIdx = 0, bestDist = Infinity;
+              for (let c = 0; c < activePalette.length; c++) {
+                const col = activePalette[c];
+                const d = colorDistSq(r, g, b, col.r, col.g, col.b);
+                if (d < bestDist) { bestDist = d; bestIdx = c; }
+              }
+              colorIndexMap[p] = bestIdx;
+            }
+          }
+        }
+
+        els.loadingText.textContent = 'Merging tiny regions & placing numbers...';
+        await nextFrame();
+
+        const minAreas = { 1: 18, 2: 45, 3: 90, 4: 170, 5: 280 };
+        mergeSmallRegions(colorIndexMap, workW, workH, minAreas[smoothingLevel]);
+
+        const { regionMap, regions } = labelConnectedRegions(colorIndexMap, workW, workH);
+        computeInteriorLabelPoints(regionMap, regions, workW, workH);
+
+        state.workW = workW;
+        state.workH = workH;
+        state.outW = outW;
+        state.outH = outH;
+        state.regionMap = regionMap;
+        state.colorIndexMap = colorIndexMap;
+        state.lastRegions = regions;
+        state.lastPaletteColors = activePalette;
+
+        const finalCounts = new Uint32Array(activePalette.length);
+        for (let i = 0; i < totalPixels; i++) finalCounts[colorIndexMap[i]]++;
+
+        state.usedLegend = [];
+        for (let c = 0; c < activePalette.length; c++) {
+          if (finalCounts[c] > 0) {
+            state.usedLegend.push({
+              ...activePalette[c],
+              pixels: finalCounts[c],
+              pct: (finalCounts[c] / totalPixels) * 100
+            });
+          }
+        }
+        state.usedLegend.sort((a, b) => b.pct - a.pct);
+
+        els.loadingText.textContent = 'Rendering high-resolution canvases...';
+        await nextFrame();
+
+        renderPreviewCanvas();
+        renderBlueprintCanvasOnly();
+        renderLegendPanel();
+
+        state.hasResult = true;
+        els.exportCard.classList.remove('opacity-50', 'pointer-events-none');
+        els.statsBadge.classList.remove('hidden');
+        els.statColors.textContent = state.usedLegend.length;
+        els.statRegions.textContent = regions.length;
+        syncVisibleTab();
+        showToast('Blueprint generated! Ready to download or print.', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('An error occurred while generating the blueprint.', 'error');
+      } finally {
+        state.isGenerating = false;
+        els.loadingOverlay.classList.add('hidden');
+        els.generateBtn.disabled = false;
+        els.regenerateBtn.disabled = false;
+        els.generateBtnText.textContent = 'Generate Blueprint';
+      }
+    }
+
+    function renderPreviewCanvas() {
+      const { workW, workH, outW, outH, colorIndexMap, lastPaletteColors } = state;
+      const small = document.createElement('canvas');
+      small.width = workW;
+      small.height = workH;
+      const sCtx = small.getContext('2d');
+      const imgData = sCtx.createImageData(workW, workH);
+      const d = imgData.data;
+
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        const col = lastPaletteColors[colorIndexMap[p]];
+        d[i] = col.r;
+        d[i + 1] = col.g;
+        d[i + 2] = col.b;
+        d[i + 3] = 255;
+      }
+      sCtx.putImageData(imgData, 0, 0);
+
+      els.previewCanvas.width = outW;
+      els.previewCanvas.height = outH;
+      const pCtx = els.previewCanvas.getContext('2d');
+      pCtx.imageSmoothingEnabled = true;
+      pCtx.drawImage(small, 0, 0, outW, outH);
+
+      els.compareTopCanvas.width = outW;
+      els.compareTopCanvas.height = outH;
+      els.compareTopCanvas.getContext('2d').drawImage(els.previewCanvas, 0, 0);
+    }
+
+    function renderBlueprintCanvasOnly() {
+      const { workW, workH, outW, outH, regionMap, lastRegions, lastPaletteColors } = state;
+      const opacityPct = parseInt(els.lineOpacitySlider.value, 10) / 100;
+      const baseFontPx = parseInt(els.fontSizeSlider.value, 10);
+
+      const edgeCanvas = document.createElement('canvas');
+      edgeCanvas.width = workW;
+      edgeCanvas.height = workH;
+      const eCtx = edgeCanvas.getContext('2d');
+      const eImg = eCtx.createImageData(workW, workH);
+      const ed = eImg.data;
+      const grayVal = Math.round(255 * (1 - opacityPct));
+
+      for (let y = 0; y < workH; y++) {
+        const row = y * workW;
+        for (let x = 0; x < workW; x++) {
+          const p = row + x;
+          const rId = regionMap[p];
+          const isEdge =
+            (x < workW - 1 && regionMap[p + 1] !== rId) ||
+            (y < workH - 1 && regionMap[p + workW] !== rId);
+          const idx = p * 4;
+          const v = isEdge ? grayVal : 255;
+          ed[idx] = v;
+          ed[idx + 1] = v;
+          ed[idx + 2] = v;
+          ed[idx + 3] = 255;
+        }
+      }
+      eCtx.putImageData(eImg, 0, 0);
+
+      els.blueprintCanvas.width = outW;
+      els.blueprintCanvas.height = outH;
+      const bCtx = els.blueprintCanvas.getContext('2d');
+      bCtx.fillStyle = '#ffffff';
+      bCtx.fillRect(0, 0, outW, outH);
+      bCtx.imageSmoothingEnabled = true;
+      bCtx.drawImage(edgeCanvas, 0, 0, outW, outH);
+
+      bCtx.strokeStyle = `rgba(0,0,0,${Math.min(0.6, opacityPct + 0.15)})`;
+      bCtx.lineWidth = 3;
+      bCtx.strokeRect(1.5, 1.5, outW - 3, outH - 3);
+
+      const scaleX = outW / workW;
+      const scaleY = outH / workH;
+      const textAlpha = Math.min(0.9, opacityPct + 0.28);
+
+      bCtx.textAlign = 'center';
+      bCtx.textBaseline = 'middle';
+
+      for (let i = 0; i < lastRegions.length; i++) {
+        const reg = lastRegions[i];
+        if (reg.maxDist < 3 && reg.area < 45) continue;
+
+        const col = lastPaletteColors[reg.colorIdx];
+        const x = (reg.labelX + 0.5) * scaleX;
+        const y = (reg.labelY + 0.5) * scaleY;
+
+        const maxFitPx = Math.max(9, reg.maxDist * scaleX * 1.15);
+        const targetPx = Math.min(baseFontPx * (outW / 900), maxFitPx);
+        const finalPx = Math.max(10, Math.round(targetPx));
+
+        bCtx.font = `600 ${finalPx}px Inter, system-ui, sans-serif`;
+        bCtx.lineWidth = 3;
+        bCtx.strokeStyle = 'rgba(255,255,255,0.92)';
+        bCtx.strokeText(col.code, x, y);
+
+        bCtx.fillStyle = `rgba(15,23,42,${textAlpha})`;
+        bCtx.fillText(col.code, x, y);
+      }
+
+      // Draw subtle diagonal preview watermark when in Free mode
+      if (!state.isProUnlocked) {
+        bCtx.save();
+        bCtx.translate(outW / 2, outH / 2);
+        bCtx.rotate(-Math.PI / 5);
+        const wmSize = Math.max(24, Math.round(outW / 32));
+        bCtx.font = `800 ${wmSize}px Inter, system-ui, sans-serif`;
+        bCtx.fillStyle = 'rgba(79, 70, 229, 0.14)';
+        bCtx.textAlign = 'center';
+        bCtx.textBaseline = 'middle';
+
+        const stepY = Math.round(wmSize * 5.2);
+        const stepX = Math.round(wmSize * 20);
+        const diag = Math.hypot(outW, outH);
+
+        for (let wy = -diag; wy <= diag; wy += stepY) {
+          for (let wx = -diag; wx <= diag; wx += stepX) {
+            bCtx.fillText(PRO_CONFIG.watermarkText, wx, wy);
+          }
+        }
+        bCtx.restore();
+      }
+
+      els.compareBaseCanvas.width = outW;
+      els.compareBaseCanvas.height = outH;
+      els.compareBaseCanvas.getContext('2d').drawImage(els.blueprintCanvas, 0, 0);
+      if (state.activeTab === 'compare') syncCompareDimensions();
+    }
+
+    function renderLegendPanel() {
+      els.legendSection.classList.remove('hidden');
+      els.legendCountBadge.textContent = `${state.usedLegend.length} Pencils Used`;
+      els.legendGrid.innerHTML = '';
+
+      state.usedLegend.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'flex items-center gap-3 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2.5';
+        card.innerHTML = `
+          <div class="w-9 h-9 rounded-lg border border-white/20 shrink-0 shadow-inner" style="background-color: ${item.hex};"></div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-indigo-300 bg-indigo-500/15 px-1.5 py-0.5 rounded">${item.code}</span>
+              <span class="text-[11px] font-medium text-slate-400">${item.pct.toFixed(1)}%</span>
+            </div>
+            <p class="text-xs font-medium text-slate-200 truncate mt-1">${item.name}</p>
+          </div>
+        `;
+        els.legendGrid.appendChild(card);
+      });
+    }
+
+    els.generateBtn.addEventListener('click', generateBlueprint);
+    els.regenerateBtn.addEventListener('click', generateBlueprint);
+
+    /*************************************************************************
+     * 7. EXPORT & PRINT HANDLERS
+     *************************************************************************/
+    function downloadCanvas(canvas, suffix) {
+      const link = document.createElement('a');
+      link.download = `${state.fileName}_${suffix}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    els.dlBlueprintBtn.addEventListener('click', () => {
+      if (!state.hasResult) return;
+      if (!state.isProUnlocked) {
+        openProModal();
+        return;
+      }
+      downloadCanvas(els.blueprintCanvas, 'blueprint');
+      showToast('Downloading high-res blueprint PNG...', 'success');
+    });
+
+    els.dlPreviewBtn.addEventListener('click', () => {
+      if (!state.hasResult) return;
+      downloadCanvas(els.previewCanvas, 'color_preview');
+      showToast('Downloading color preview PNG...', 'success');
+    });
+
+    els.dlLegendBtn.addEventListener('click', () => {
+      if (!state.hasResult || state.usedLegend.length === 0) return;
+      if (!state.isProUnlocked) {
+        openProModal();
+        return;
+      }
+
+      const paletteName = PALETTES[els.paletteSelect.value].label;
+      const items = state.usedLegend;
+      const cols = items.length > 24 ? 3 : 2;
+      const rows = Math.ceil(items.length / cols);
+
+      const pad = 48;
+      const headerH = 95;
+      const colW = 340;
+      const rowH = 54;
+      const canvasW = pad * 2 + cols * colW;
+      const canvasH = pad * 2 + headerH + rows * rowH;
+
+      const c = document.createElement('canvas');
+      c.width = canvasW;
+      c.height = canvasH;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvasW, canvasH);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 28px Inter, system-ui, sans-serif';
+      ctx.fillText('Color-by-Number Pencil Key', pad, pad + 32);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 16px Inter, system-ui, sans-serif';
+      ctx.fillText(`${paletteName}  •  ${items.length} Colors Used`, pad, pad + 62);
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pad, pad + 80);
+      ctx.lineTo(canvasW - pad, pad + 80);
+      ctx.stroke();
+
+      items.forEach((item, idx) => {
+        const colIdx = Math.floor(idx / rows);
+        const rowIdx = idx % rows;
+        const x = pad + colIdx * colW;
+        const y = pad + headerH + rowIdx * rowH;
+
+        ctx.fillStyle = item.hex;
+        ctx.fillRect(x, y + 6, 36, 36);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, y + 6, 36, 36);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 16px Inter, system-ui, sans-serif';
+        ctx.fillText(item.code, x + 48, y + 23);
+
+        ctx.fillStyle = '#334155';
+        ctx.font = '500 14px Inter, system-ui, sans-serif';
+        ctx.fillText(`${item.name} (${item.pct.toFixed(1)}%)`, x + 48, y + 42);
+      });
+
+      downloadCanvas(c, 'color_key');
+      showToast('Downloading printable Color Key PNG...', 'success');
+    });
+
+    els.printBtn.addEventListener('click', () => {
+      if (!state.hasResult) return;
+      if (!state.isProUnlocked) {
+        openProModal();
+        return;
+      }
+      els.printImage.src = els.blueprintCanvas.toDataURL('image/png');
+      els.printImage.onload = () => {
+        window.print();
+      };
+    });
+  </script>
+</body>
+</html>
