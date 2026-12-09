@@ -1,0 +1,6 @@
+# Static site: a single self-contained HTML file (Tailwind and fonts load from CDNs).
+# There is no framework, package manager or dependency install. The build step only
+# copies the page into the publish folder as index.html so it is served at the site root.
+[build]
+  command = "mkdir -p dist && cp 'Color-by-Number Blueprint Generator (1).html' dist/index.html"
+  publish = "dist"
